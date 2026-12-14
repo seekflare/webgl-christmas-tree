@@ -149,6 +149,7 @@ h1 {
 
 .stage {
   position: relative;
+  min-width: 0;
   min-height: 550px;
   background: #061511;
 }
@@ -192,6 +193,7 @@ h1 {
 .inspector {
   display: flex;
   flex-direction: column;
+  min-width: 0;
   border-left: 1px solid var(--line);
   background: var(--surface);
 }
@@ -528,6 +530,10 @@ h1 {
   border-top: 1px solid var(--line);
 }
 
+.ref-col {
+  min-width: 0;
+}
+
 .reference h2 {
   margin: 0 0 14px;
   font-size: 1.02rem;
@@ -569,6 +575,7 @@ h1 {
 .snippet {
   margin: 0 0 16px;
   padding: 14px 16px;
+  max-width: 100%;
   border-radius: 8px;
   border: 1px solid var(--line);
   background: var(--code-bg);
@@ -615,6 +622,19 @@ h1 {
 }
 
 @media (max-width: 860px) {
+  .shell {
+    padding: 0 16px;
+  }
+
+  .topbar-inner {
+    gap: 10px;
+  }
+
+  .nav {
+    gap: 14px;
+    font-size: 0.82rem;
+  }
+
   .intro {
     flex-direction: column;
     align-items: flex-start;
@@ -623,7 +643,7 @@ h1 {
   }
 
   .workbench {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .stage,
@@ -632,14 +652,26 @@ h1 {
     height: 410px;
   }
 
+  .stage-readout {
+    left: 10px;
+    right: 10px;
+    bottom: 10px;
+    max-width: calc(100% - 20px);
+    font-size: 0.72rem;
+  }
+
   .inspector {
     border-left: 0;
     border-top: 1px solid var(--line);
   }
 
   .reference {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 28px;
     padding: 26px 0 32px;
+  }
+
+  .footer-inner {
+    padding: 16px;
   }
 }
