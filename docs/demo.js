@@ -1,6 +1,8 @@
 import {
   DEFAULT_ORNAMENT_LATTICE,
+  DEFAULT_SLOT_COUNT,
   ORNAMENT_COLORS,
+  TREE_THEMES,
   mountChristmasTree,
   pickOrnamentSlot,
   resolveOrnamentSlots,
@@ -12,8 +14,9 @@ const NAMES = [
 ];
 
 const canvas = document.getElementById('tree-canvas');
-const badgeEl = document.getElementById('stage-badge');
-const themePills = document.getElementById('theme-pills');
+const readoutDot = document.getElementById('readout-dot');
+const readoutText = document.getElementById('readout-text');
+const themeGrid = document.getElementById('theme-grid');
 const countInput = document.getElementById('ornament-count');
 const countReadout = document.getElementById('count-readout');
 const snowToggle = document.getElementById('toggle-snow');
@@ -21,15 +24,17 @@ const rotateToggle = document.getElementById('toggle-rotate');
 const addBtn = document.getElementById('add-ornament');
 const collisionBtn = document.getElementById('test-collision');
 const resetBtn = document.getElementById('reset-camera');
-const copyBtn = document.getElementById('copy-json');
-const statusEl = document.getElementById('status');
-const jsonTitleEl = document.getElementById('json-title');
-const jsonOutputEl = document.getElementById('json-output');
+const jsonDrawer = document.getElementById('json-drawer');
+const jsonCaption = document.getElementById('json-caption');
+const jsonOutput = document.getElementById('json-output');
+const copyJsonBtn = document.getElementById('copy-json');
+const copySnippetBtn = document.getElementById('copy-snippet');
+const usageSnippet = document.getElementById('usage-snippet');
 const outMode = document.getElementById('out-mode');
 const outParticles = document.getElementById('out-particles');
 const outSpacing = document.getElementById('out-spacing');
 
-function buildInitialOrnaments(count) {
+function buildOrnaments(count) {
   const list = [];
   for (let i = 0; i < count; i += 1) {
     list.push({
@@ -56,9 +61,25 @@ function minPairwiseSpacing(slots) {
   return Number.isFinite(minD) ? minD : null;
 }
 
-let ornaments = buildInitialOrnaments(12);
+function setReadout(text, colorHex = '') {
+  readoutText.textContent = text;
+  if (colorHex) {
+    readoutDot.style.background = colorHex;
+    readoutDot.hidden = false;
+  } else {
+    readoutDot.hidden = true;
+  }
+}
+
+let ornaments = buildOrnaments(12);
 let nextUid = 13;
 let lastJson = '';
+
+function renderJson(caption, payload) {
+  jsonCaption.textContent = caption;
+  lastJson = JSON.stringify(payload, null, 2);
+  jsonOutput.textContent = lastJson;
+}
 
 const tree = mountChristmasTree(canvas, {
   theme: 'evergreen',
@@ -67,40 +88,37 @@ const tree = mountChristmasTree(canvas, {
   ornaments,
   onOrnamentClick(ornament, slot) {
     tree.burst(slot);
-    const point = DEFAULT_ORNAMENT_LATTICE[slot];
-    statusEl.textContent = `Selected "${ornament.label}" at resolved lattice slot #${slot} (t=${point.t.toFixed(2)}).`;
-    renderJson('Selected Ornament Coordinate (JSON)', {
+    const pt = DEFAULT_ORNAMENT_LATTICE[slot];
+    const x = pt.x.toFixed(2);
+    const y = pt.y.toFixed(2);
+    const z = pt.z.toFixed(2);
+    setReadout(`${ornament.label} · slot #${slot} · (${x}, ${y}, ${z})`, ornament.color);
+    renderJson(`Selected: ${ornament.label}`, {
       selected: ornament,
       resolvedSlot: slot,
       coordinates: {
-        x: Number(point.x.toFixed(3)),
-        y: Number(point.y.toFixed(3)),
-        z: Number(point.z.toFixed(3)),
-        normalizedHeightT: Number(point.t.toFixed(3)),
+        x: Number(pt.x.toFixed(3)),
+        y: Number(pt.y.toFixed(3)),
+        z: Number(pt.z.toFixed(3)),
+        normalizedHeightT: Number(pt.t.toFixed(3)),
       },
     });
   },
 });
 
-function renderJson(title, payload) {
-  jsonTitleEl.textContent = title;
-  lastJson = JSON.stringify(payload, null, 2);
-  jsonOutputEl.textContent = lastJson;
-}
-
-function syncSnapshot(title = 'Active Ornament Lattice Snapshot (JSON)') {
+function syncSnapshot(caption = 'Current lattice snapshot') {
   const resolved = tree.setOrnaments(ornaments);
   const state = tree.getState();
   const minDist = minPairwiseSpacing(resolved);
 
-  badgeEl.textContent = state.mode === 'webgl' ? 'Native WebGL' : '2D Canvas Fallback';
   outMode.textContent = state.mode === 'webgl' ? 'WebGL 1.0' : 'Canvas 2D';
-  outParticles.textContent = state.particleCount.toLocaleString();
+  outParticles.textContent = state.renderedParticles.toLocaleString();
   outSpacing.textContent = minDist !== null ? `${minDist.toFixed(2)} units` : '—';
-  countInput.value = String(Math.min(100, ornaments.length));
-  countReadout.textContent = String(ornaments.length);
+  countInput.value = String(Math.min(DEFAULT_SLOT_COUNT, ornaments.length));
+  countReadout.textContent = `${ornaments.length} / ${DEFAULT_SLOT_COUNT}`;
 
-  const sample = ornaments.slice(0, 6).map((item, idx) => {
+  const previewCount = Math.min(ornaments.length, 6);
+  const sampleSlots = ornaments.slice(0, previewCount).map((item, idx) => {
     const slot = resolved[idx];
     const p = DEFAULT_ORNAMENT_LATTICE[slot];
     return {
@@ -111,32 +129,34 @@ function syncSnapshot(title = 'Active Ornament Lattice Snapshot (JSON)') {
     };
   });
 
-  renderJson(title, {
+  renderJson(caption, {
     renderer: state,
     minPairwiseDistance: minDist !== null ? Number(minDist.toFixed(3)) : null,
-    showingFirst: sample.length,
     totalOrnaments: ornaments.length,
-    sampleSlots: sample,
+    sampleSlots,
   });
 }
 
-themePills.addEventListener('click', (ev) => {
+themeGrid.addEventListener('click', (ev) => {
   const btn = ev.target.closest('[data-theme]');
   if (!btn) return;
   const key = btn.dataset.theme;
   tree.setTheme(key);
-  for (const el of themePills.querySelectorAll('.pill')) {
-    el.classList.toggle('is-active', el === btn);
+  for (const el of themeGrid.querySelectorAll('.theme-btn')) {
+    const active = el === btn;
+    el.classList.toggle('is-active', active);
+    el.setAttribute('aria-pressed', active ? 'true' : 'false');
   }
-  statusEl.textContent = `Switched theme to "${btn.textContent}".`;
+  const themeName = TREE_THEMES[key]?.name || key;
+  setReadout(`Palette: ${themeName}`);
   syncSnapshot();
 });
 
 countInput.addEventListener('input', () => {
   const target = Number(countInput.value);
-  ornaments = buildInitialOrnaments(target);
+  ornaments = buildOrnaments(target);
   nextUid = target + 1;
-  statusEl.textContent = `Updated tree to ${target} equal-area farthest-point ornaments.`;
+  setReadout(`${target} equal-area lattice ornaments active`);
   syncSnapshot();
 });
 
@@ -151,8 +171,8 @@ rotateToggle.addEventListener('change', () => {
 });
 
 addBtn.addEventListener('click', () => {
-  if (ornaments.length >= 100) {
-    statusEl.textContent = 'Demo capped at 100 ornaments so every bauble stays readable.';
+  if (ornaments.length >= DEFAULT_SLOT_COUNT) {
+    setReadout(`All ${DEFAULT_SLOT_COUNT} default lattice slots are occupied`);
     return;
   }
   const slot = pickOrnamentSlot(ornaments);
@@ -166,7 +186,7 @@ addBtn.addEventListener('click', () => {
   ornaments.push(item);
   syncSnapshot();
   tree.burst(slot);
-  statusEl.textContent = `Added "${item.label}" to farthest open slot #${slot}.`;
+  setReadout(`Added ${item.label} → farthest free slot #${slot}`, item.color);
 });
 
 collisionBtn.addEventListener('click', () => {
@@ -178,27 +198,32 @@ collisionBtn.addEventListener('click', () => {
   ];
   ornaments = conflicting;
   const resolved = resolveOrnamentSlots(conflicting);
-  syncSnapshot('Collision Resolution Test (4 items all requested slot: 5)');
+  syncSnapshot('Collision test: 4 items requested slot #5');
+  jsonDrawer.open = true;
   tree.burst(resolved[1]);
-  statusEl.textContent = `All 4 ornaments requested slot #5 → deterministically resolved to slots [${resolved.join(', ')}].`;
+  setReadout(`4× slot #5 resolved → [${resolved.join(', ')}]`);
 });
 
 resetBtn.addEventListener('click', () => {
   tree.resetCamera();
-  statusEl.textContent = 'Camera view reset.';
+  setReadout('Camera reset · Drag to orbit');
 });
 
-copyBtn.addEventListener('click', async () => {
-  if (!lastJson) return;
+async function copyWithFeedback(btn, text) {
+  if (!text) return;
   try {
-    await navigator.clipboard.writeText(lastJson);
-    copyBtn.textContent = 'Copied';
+    await navigator.clipboard.writeText(text);
+    const prev = btn.textContent;
+    btn.textContent = 'Copied';
     setTimeout(() => {
-      copyBtn.textContent = 'Copy JSON';
-    }, 1500);
+      btn.textContent = prev;
+    }, 1400);
   } catch {
-    copyBtn.textContent = 'Copy failed';
+    btn.textContent = 'Failed';
   }
-});
+}
+
+copyJsonBtn.addEventListener('click', () => copyWithFeedback(copyJsonBtn, lastJson));
+copySnippetBtn.addEventListener('click', () => copyWithFeedback(copySnippetBtn, usageSnippet.textContent));
 
 syncSnapshot();

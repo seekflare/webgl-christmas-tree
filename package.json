@@ -11,7 +11,7 @@
       "import": "./src/index.js"
     },
     "./layout": {
-      "types": "./src/index.d.ts",
+      "types": "./src/layout.d.ts",
       "import": "./src/layout.js"
     }
   },
@@ -46,6 +46,6 @@
     "url": "https://github.com/seekflare/webgl-christmas-tree/issues"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=20"
   }
 }

@@ -3,27 +3,25 @@
 [![CI](https://github.com/seekflare/webgl-christmas-tree/actions/workflows/ci.yml/badge.svg)](https://github.com/seekflare/webgl-christmas-tree/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-Zero-dependency native WebGL 3D glowing particle Christmas tree renderer and equal-area cone ornament layout engine. Works directly in modern browsers (`<canvas>` with automatic 2D Canvas fallback) and Node.js (`>=18`) for math, particle cloud generation, and collision-free ornament placement, with full TypeScript declarations.
+Zero-dependency native WebGL 3D glowing particle Christmas tree renderer and equal-area cone ornament layout engine. Runs directly in modern browsers (`<canvas>` with automatic 2D Canvas fallback) and Node.js (`>=20`) for math, particle cloud generation, and collision-free ornament placement, with full TypeScript declarations.
 
-## Live Demo & Production Use
+## Live Demo & Production Context
 
-- **Interactive Browser Demo (GitHub Pages):** [seekflare.github.io/webgl-christmas-tree](https://seekflare.github.io/webgl-christmas-tree/) — spin the 360° native WebGL particle tree, switch color themes, toggle snowfall, test slot-collision resolution, and inspect generated 3D lattice coordinates directly in your browser.
-- **Production Holiday Tree App:** This zero-dependency WebGL particle renderer and equal-area cone layout engine powers the core 3D tree on [**Decorate My Tree 3D**](https://decoratemytree3d.com/), a free browser-based 3D Christmas tree website where friends hang illustrated ornaments and wax-sealed holiday wishes to open on December 25—with no app install and no account required.
+- **Interactive WebGL Workbench (GitHub Pages):** [seekflare.github.io/webgl-christmas-tree](https://seekflare.github.io/webgl-christmas-tree/) — orbit the 3D particle tree, switch palettes, adjust up to 120 equal-area ornament slots, run slot-collision tests, and inspect generated 3D coordinates.
+- **Origin & Production App:** Extracted and adapted from the native WebGL particle tree and cone-layout engine built for [**Decorate My Tree 3D**](https://decoratemytree3d.com/), a free browser-based 3D Christmas tree website where friends hang 14 illustrated ornaments and wax-sealed wishes with no app download or login.
 
-## Why native WebGL + equal-area cone sampling instead of Three.js?
+## Why this architecture?
 
-- **Instant first paint without a 600 KB 3D framework:** Embedding a holiday tree on a landing page or mobile web app should not require bundling Three.js, Draco decoders, or external texture atlases. Pure WebGL point sprites and analytical GLSL shaders compile in milliseconds and stay sharp at any zoom level.
-- **No apex crowding on a cone:** Sampling height linearly (`y = random()`) concentrates ornaments near the narrow tip of a Christmas tree while leaving the wide base sparse. Using the inverse cumulative lateral area of a truncated cone with golden-angle Fibonacci azimuths (`createConeLattice()`) plus greedy farthest-point ordering keeps ornaments balanced whether a tree holds 3, 12, or 100 items.
-- **Deterministic conflict resolution for async placements:** When multiple visitors hang ornaments concurrently or share a slot index, `resolveOrnamentSlots()` deterministically relocates duplicates to the farthest open slot via FNV-1a hashing so ornaments never stack on top of one another.
+- **No 3D framework bundle:** Instead of pulling in Three.js, texture atlases, or model loaders just to embed a festive tree, the entire library ships as zero-dependency native ESM (~16 KB gzipped across `src/*.js`) with procedural GLSL shaders that render crisp glow halos and glass baubles on HiDPI screens without external images.
+- **Equal-area cone sampling (no apex crowding):** Sampling height linearly crowds ornaments near the narrow tip of a cone. `createConeLattice()` inverts the lateral surface-area CDF of a truncated cone with golden-angle azimuths and greedy farthest-point ordering so trees look balanced with 3, 12, or 120 ornaments.
+- **Deterministic conflict resolution:** When concurrent placements request the same slot index, `resolveOrnamentSlots()` uses FNV-1a seeded search to relocate duplicates to the farthest free slot so ornaments never stack.
 
-## Features
+## Capabilities
 
-- **Zero dependencies & zero build step:** Native ES modules (`src/index.js` and `src/layout.js`) run directly in browsers and Node.js `>=18`.
-- **Analytical GLSL shaders:** Sharp glowing foliage particles, double-helix fairy garland, twinkling bulbs, animated star topper, snowfall, stardust bursts, and lit 3D glossy ornament baubles—zero external PNG/SVG textures required.
-- **Automatic 2D Canvas fallback:** Gracefully renders a rotatable 3D-projected particle tree and clickable ornaments if WebGL is unavailable (`forceCanvas2d: true` is also supported for testing).
-- **360° pointer & touch controls:** Mouse/touch drag to orbit, pinch-to-zoom, optional Ctrl/Meta-wheel zoom, `ResizeObserver` HiDPI scaling, and `prefers-reduced-motion` support.
-- **4 built-in themes + custom palettes:** `evergreen`, `snowy-night`, `rose-berry`, and `warm-crimson`, or pass a custom palette override.
-- **Isomorphic math & geometry exports:** Use `createConeLattice()`, `resolveOrnamentSlots()`, `pickOrnamentSlot()`, and `generateTreeParticles()` in Node.js or alongside Three.js / WebGPU.
+- **Browser renderer with automatic 2D fallback:** `mountChristmasTree()` uses raw WebGL 1.0 point sprites and falls back to 2D Canvas when WebGL is unavailable (`forceCanvas2d: true` is also supported for testing).
+- **Pointer, touch & accessibility support:** Mouse/touch drag to orbit 360°, pinch-to-zoom, `Ctrl/Cmd + scroll` zoom (or opt-in bare wheel via `enableWheelZoom`), `ResizeObserver` HiDPI scaling, and `prefers-reduced-motion` handling.
+- **4 built-in palettes + custom overrides:** `evergreen` (*Evergreen Pine*), `snowy-night` (*Snowy Night*), `rose-berry` (*Rose Berry*), and `warm-crimson` (*Warm Crimson*), plus partial custom color overrides.
+- **Isomorphic math subpath (`./layout`):** Import `src/layout.js` in Node.js or alongside Three.js / WebGPU with its own DOM-free TypeScript declaration file (`src/layout.d.ts`).
 
 ## Usage
 
@@ -45,7 +43,7 @@ Zero-dependency native WebGL 3D glowing particle Christmas tree renderer and equ
     snow: true,
     ornaments,
     onOrnamentClick(ornament, slot) {
-      console.log('Clicked ornament:', ornament.label, 'at slot', slot);
+      console.log('Clicked:', ornament.label, 'at slot', slot);
       tree.burst(slot);
     },
   });
@@ -58,7 +56,7 @@ Zero-dependency native WebGL 3D glowing particle Christmas tree renderer and equ
 </script>
 ```
 
-### Node.js (Equal-Area Layout & Particle Cloud)
+### Node.js (Layout & Particle Cloud via `./layout`)
 
 ```js
 import {
@@ -70,14 +68,14 @@ import {
 
 const lattice = createConeLattice({ count: 120 });
 
-// Two items accidentally request the same slot (5):
+// Two items request the same slot (5):
 const resolved = resolveOrnamentSlots([
   { id: 'alice', slot: 5 },
   { id: 'bob', slot: 5 },
 ], lattice);
 
 console.log('Resolved non-overlapping slots:', resolved);
-console.log('Next recommended free slot:', pickOrnamentSlot([
+console.log('Next free slot:', pickOrnamentSlot([
   { id: 'alice', slot: resolved[0] },
   { id: 'bob', slot: resolved[1] },
 ], { lattice }));
@@ -88,18 +86,18 @@ console.log('Generated particle counts:', cloud.counts);
 
 ## API
 
-| Export | Description |
-| --- | --- |
-| `mountChristmasTree(canvas, options?)` | Mounts the native WebGL 3D particle Christmas tree (or 2D Canvas fallback) and returns `{ setTheme, setSnow, setAutoRotate, setOrnaments, burst, resetCamera, getMode, getState, destroy }`. |
-| `createConeLattice(options?)` | Generates an equal-area truncated-cone Fibonacci lattice ordered by greedy farthest-point sampling (defaults to 120 slots). |
-| `resolveOrnamentSlots(items, lattice?)` | Resolves ornament slot indices with deterministic FNV-1a farthest-slot collision relocation. |
-| `pickOrnamentSlot(items, options?)` | Selects a well-spaced free slot for a new ornament, or preserves an existing slot via `keepId`. |
-| `generateTreeParticles(options?)` | Generates deterministic `Float32Array` particle positions, sizes, phases, alphas, and sparkle layers for custom renderers. |
-| `TREE_THEMES` / `resolveTheme(input)` | Built-in palettes (`evergreen`, `snowy-night`, `rose-berry`, `warm-crimson`) and partial palette resolver. |
-| `createPrng(seed)` / `hashString32(str)` / `hexToRgb01(hex)` | Deterministic Mulberry32 PRNG, FNV-1a 32-bit hash, and normalized RGB color helper. |
-| `mat4Perspective` / `mat4LookAt` / `mat4RotateY` / `mat4Multiply` / `projectPoint` | Minimal column-major 4×4 WebGL matrix and screen-space projection helpers. |
+| Export | Module | Description |
+| --- | --- | --- |
+| `mountChristmasTree(canvas, options?)` | `.` | Mounts the WebGL 3D particle tree (or 2D Canvas fallback) and returns `{ setTheme, setSnow, setAutoRotate, setOrnaments, burst, resetCamera, getMode, getState, destroy }`. `getState()` reports both `treeParticles` and active `renderedParticles` for the current mode and snow toggle. |
+| `createConeLattice(options?)` | `.`, `./layout` | Generates an equal-area truncated-cone Fibonacci lattice ordered by greedy farthest-point sampling (defaults to 120 slots). |
+| `resolveOrnamentSlots(items, lattice?)` | `.`, `./layout` | Resolves ornament slot indices with deterministic FNV-1a farthest-slot collision relocation. |
+| `pickOrnamentSlot(items, options?)` | `.`, `./layout` | Selects a well-spaced free slot for a new ornament, or preserves an existing slot via `keepId`. |
+| `generateTreeParticles(options?)` | `.`, `./layout` | Generates deterministic `Float32Array` particle positions, sizes, phases, alphas, and sparkle layers for custom renderers. |
+| `TREE_THEMES` / `resolveTheme(input)` | `.`, `./layout` | Built-in palettes (`evergreen`, `snowy-night`, `rose-berry`, `warm-crimson`) and partial palette resolver. |
+| `createPrng(seed)` / `hashString32(str)` / `hexToRgb01(hex)` | `.`, `./layout` | Deterministic Mulberry32 PRNG, FNV-1a 32-bit hash, and normalized RGB color helper. |
+| `mat4Perspective` / `mat4LookAt` / `mat4RotateY` / `mat4Multiply` / `projectPoint` | `.`, `./layout` | Minimal column-major 4×4 WebGL matrix and screen-space projection helpers. |
 
-Full TypeScript declarations live in [`src/index.d.ts`](src/index.d.ts).
+Full TypeScript declarations live in [`src/index.d.ts`](src/index.d.ts) and [`src/layout.d.ts`](src/layout.d.ts).
 
 ## Development & Tests
 
@@ -107,7 +105,7 @@ Full TypeScript declarations live in [`src/index.d.ts`](src/index.d.ts).
 npm test
 ```
 
-Runs the built-in Node.js test runner (`node --test`) with zero external dependencies, verifying equal-area cone distribution, farthest-point spacing, deterministic collision resolution, particle generation, projection math, and demo bundle parity.
+Runs the built-in Node.js test runner (`node --test`) across Node 20, 22, and 24 in CI with zero external dependencies, verifying equal-area cone distribution, farthest-point spacing, deterministic collision resolution, particle counts, subpath contracts, and `docs/lib` bundle parity.
 
 ## Scope & Independence
 

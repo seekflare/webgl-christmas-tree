@@ -134,7 +134,7 @@ void main() {
   gl_FragColor = vec4(c, val * ef);
 }`;
 
-/* Analytical 3D glossy ornament bauble shader (zero external image textures) */
+/* Analytical 3D glass-like ornament bauble shader (zero external image textures) */
 const BAUBLE_FS = `
 precision mediump float;
 varying vec2 vUv;
@@ -145,30 +145,31 @@ void main() {
   float r2 = dot(p, p);
   if (r2 > 1.0) discard;
   float r = sqrt(r2);
-  float halo = exp(-r2 * 4.0) * (0.20 + uHover * 0.28);
-  float sphereR = 0.62;
+  float halo = exp(-r2 * 4.6) * (0.28 + uHover * 0.30);
+  float sphereR = 0.50;
   if (r <= sphereR) {
     vec2 sp = p / sphereR;
     float z = sqrt(max(0.0001, 1.0 - dot(sp, sp)));
     vec3 n = normalize(vec3(sp.x, sp.y, z));
-    vec3 light = normalize(vec3(-0.38, 0.52, 0.76));
-    float diff = 0.34 + 0.66 * max(0.0, dot(n, light));
+    vec3 light = normalize(vec3(-0.36, 0.54, 0.76));
+    float diff = 0.30 + 0.70 * max(0.0, dot(n, light));
     vec3 halfV = normalize(light + vec3(0.0, 0.0, 1.0));
-    float spec = pow(max(0.0, dot(n, halfV)), 28.0) * 0.88;
-    float rim = pow(max(0.0, 1.0 - z), 2.4) * 0.36;
-    float edgeAA = 1.0 - smoothstep(sphereR - 0.05, sphereR, r);
-    vec3 lit = (uCol * diff + vec3(1.0, 0.98, 0.94) * spec + (uCol * 0.5 + 0.5) * rim) * uDim;
+    float spec = pow(max(0.0, dot(n, halfV)), 42.0) * 0.95;
+    float rim = pow(max(0.0, 1.0 - z), 2.1) * 0.48;
+    float edgeAA = 1.0 - smoothstep(sphereR - 0.06, sphereR, r);
+    vec3 glowTint = mix(uCol, vec3(1.0, 0.96, 0.84), 0.42);
+    vec3 lit = (uCol * diff + vec3(1.0, 0.99, 0.95) * spec + glowTint * rim) * uDim;
     gl_FragColor = vec4(clamp(lit, 0.0, 1.0), edgeAA * uAlpha);
     return;
   }
-  /* Small metallic cap above the bauble */
-  vec2 cap = p - vec2(0.0, sphereR + 0.055);
-  if (abs(cap.x) < 0.14 && abs(cap.y) < 0.07) {
-    vec3 gold = vec3(0.95, 0.80, 0.42) * uDim;
-    gl_FragColor = vec4(gold, uAlpha);
+  /* Fine gold cap above the bauble */
+  vec2 cap = p - vec2(0.0, sphereR + 0.042);
+  if (abs(cap.x) < 0.11 && abs(cap.y) < 0.052) {
+    vec3 gold = vec3(0.95, 0.82, 0.46) * uDim;
+    gl_FragColor = vec4(gold, uAlpha * 0.92);
     return;
   }
-  gl_FragColor = vec4(mix(uCol, vec3(1.0, 0.95, 0.82), 0.45), halo * uAlpha);
+  gl_FragColor = vec4(mix(uCol, vec3(1.0, 0.95, 0.80), 0.55), halo * uAlpha);
 }`;
 
 function compileShader(gl, type, source) {
@@ -438,6 +439,7 @@ export function mountChristmasTree(canvas, options = {}) {
   let triggerBurst = () => {};
   let syncThemeColors = () => {};
   let resizeCanvas = () => {};
+  let getRenderedParticleCount = () => particles.counts.total + particles.counts.sparkles;
 
   if (mode === 'canvas2d') {
     const ctx = canvas.getContext('2d');
@@ -447,6 +449,10 @@ export function mountChristmasTree(canvas, options = {}) {
       v: 0.001 + prng() * 0.002,
       r: 1 + prng() * 1.8,
     }));
+    const total2d = particles.counts.total;
+    const sampleStep = Math.max(1, Math.floor(total2d / 1400));
+    const sampledTreeCount = Math.ceil(total2d / sampleStep);
+    getRenderedParticleCount = () => sampledTreeCount + (snowEnabled ? snowFlakes.length : 0);
 
     resizeCanvas = () => {
       const sz = getContainerSize();
@@ -480,8 +486,8 @@ export function mountChristmasTree(canvas, options = {}) {
       const sc = Math.min(width, height) * 0.155 * zoomScale;
       const cosY = Math.cos(orbitYaw);
       const sinY = Math.sin(orbitYaw);
-      const total = particles.counts.total;
-      const step = Math.max(1, Math.floor(total / 1400));
+      const total = total2d;
+      const step = sampleStep;
 
       for (let i = 0; i < total; i += step) {
         const px = particles.positions[i * 3];
@@ -509,7 +515,7 @@ export function mountChristmasTree(canvas, options = {}) {
         const rx = nd.x * cosY + nd.z * sinY;
         const rz = -nd.x * sinY + nd.z * cosY;
         const pr = 6.5 / Math.max(2.2, 6.5 - rz);
-        return { idx, nd, sx: cx + rx * sc * pr, sy: cy - nd.y * sc * pr, rz, r: Math.max(6, 9 * pr * zoomScale) };
+        return { idx, nd, sx: cx + rx * sc * pr, sy: cy - nd.y * sc * pr, rz, r: Math.max(5, 6.8 * pr * zoomScale) };
       }).sort((a, b) => a.rz - b.rz);
 
       screenHits = [];
@@ -707,6 +713,7 @@ export function mountChristmasTree(canvas, options = {}) {
     const snPhB = mkBuf(snPh);
     const snAlB = mkBuf(snAl);
     const snSfB = mkBuf(snSf);
+    getRenderedParticleCount = () => totalTree + spCount + skyCount + (snowEnabled ? snowCount : 0);
 
     /* Celebration burst */
     const burstCount = 96;
@@ -906,7 +913,7 @@ export function mountChristmasTree(canvas, options = {}) {
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
       gl.useProgram(ptProg);
       drawParticleBatch(skyCount, skPosB, skColB, skSizeB, skPhB, skAlB, skSfB, MVP_world, V, animT, 4.8);
-      drawParticleBatch(totalTree, tPosB, tColB, tSizeB, tPhB, tAlB, tSfB, MVP_tree, MV_tree, animT, 7.2);
+      drawParticleBatch(totalTree, tPosB, tColB, tSizeB, tPhB, tAlB, tSfB, MVP_tree, MV_tree, animT, 7.6);
 
       if (snowEnabled) {
         if (!prefersReduced) {
@@ -1009,8 +1016,8 @@ export function mountChristmasTree(canvas, options = {}) {
         const isHover = i === hoveredIdx;
         const targetSc = isHover ? 1.24 : (1 + Math.sin(animT * 2.1 + nd.phase) * 0.035);
         nd.scale += (targetSc - nd.scale) * 0.16;
-        const worldSz = (0.58 - Math.max(0, nd.y) * 0.035) * nd.scale;
-        const cssPx = Math.min(64, Math.max(18, (worldSz * fovFac) / Math.max(2.6, -pr.vz)));
+        const worldSz = (0.38 - Math.max(0, nd.y) * 0.025) * nd.scale;
+        const cssPx = Math.min(38, Math.max(15, (worldSz * fovFac) / Math.max(2.6, -pr.vz)));
         const depthNorm = Math.max(0, Math.min(1, (wz / nd.rHoriz + 1) * 0.5));
         drawList.push({ idx: i, nd, pr, depthNorm, isHover, cssPx });
       }
@@ -1081,13 +1088,16 @@ export function mountChristmasTree(canvas, options = {}) {
       return mode;
     },
     getState() {
+      const renderedParticles = getRenderedParticleCount();
       return {
         mode,
         theme: activeTheme.id || 'custom',
         snow: snowEnabled,
         autoRotate,
         ornamentCount: ornamentNodes.length,
-        particleCount: particles.counts.total + particles.counts.sparkles,
+        treeParticles: particles.counts.total + particles.counts.sparkles,
+        renderedParticles,
+        particleCount: renderedParticles,
       };
     },
     destroy() {
