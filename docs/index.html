@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>webgl-christmas-tree — Zero-Dependency Native WebGL 3D Particle Christmas Tree</title>
+  <meta name="description" content="Zero-dependency native WebGL 3D glowing particle Christmas tree renderer and equal-area cone ornament layout engine. Interactive browser demo with no Three.js required.">
+  <link rel="canonical" href="https://seekflare.github.io/webgl-christmas-tree/">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap header-row">
+      <a class="brand" href="./">webgl-christmas-tree</a>
+      <nav class="nav" aria-label="Links">
+        <a href="https://decoratemytree3d.com/">Decorate My Tree 3D</a>
+        <a href="https://github.com/seekflare/webgl-christmas-tree">GitHub Repository</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <p class="eyebrow">Zero-dependency ESM · Native WebGL + 2D Canvas Fallback</p>
+      <h1>3D Glowing Particle Christmas Tree without Three.js</h1>
+      <p class="lead">
+        Render a 360° interactive particle Christmas tree using raw WebGL point sprites, analytical GLSL shaders, and an equal-area Fibonacci cone lattice that keeps up to 120 ornaments evenly spaced without apex crowding.
+      </p>
+      <p class="prod-note">
+        Extracted from the core rendering and cone-layout engine powering <a href="https://decoratemytree3d.com/">Decorate My Tree 3D</a>, a free browser-based interactive 3D Christmas tree website where friends hang illustrated ornaments and wax-sealed wishes with no app download or login.
+      </p>
+    </section>
+
+    <section class="panel" aria-labelledby="demo-heading">
+      <div class="panel-head">
+        <div>
+          <h2 id="demo-heading">Interactive WebGL Demo</h2>
+          <p class="muted">Drag to orbit 360°, pinch or Ctrl+scroll to zoom, and click any glowing ornament to trigger a stardust burst and inspect its lattice coordinates.</p>
+        </div>
+        <div class="actions">
+          <button type="button" class="btn btn-primary" id="add-ornament">+ Add ornament</button>
+          <button type="button" class="btn" id="test-collision">Test slot collision</button>
+          <button type="button" class="btn btn-ghost" id="reset-camera">Reset view</button>
+        </div>
+      </div>
+
+      <div class="stage-grid">
+        <div class="canvas-shell">
+          <canvas id="tree-canvas" aria-label="Interactive 3D glowing particle Christmas tree"></canvas>
+          <div class="stage-badge" id="stage-badge">WebGL</div>
+        </div>
+
+        <div class="controls">
+          <div class="control-group">
+            <span class="control-label">Color Theme</span>
+            <div class="theme-pills" id="theme-pills" role="group" aria-label="Tree color themes">
+              <button type="button" class="pill is-active" data-theme="evergreen">Evergreen</button>
+              <button type="button" class="pill" data-theme="snowy-night">Snowy Night</button>
+              <button type="button" class="pill" data-theme="rose-berry">Rose Berry</button>
+              <button type="button" class="pill" data-theme="warm-crimson">Warm Crimson</button>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <label class="control-label" for="ornament-count">
+              Ornaments on Lattice: <strong id="count-readout">12</strong> / 100
+            </label>
+            <input id="ornament-count" type="range" min="0" max="100" value="12">
+            <span class="hint">Slots follow greedy farthest-point ordering across an equal-area cone frustum.</span>
+          </div>
+
+          <div class="toggle-row">
+            <label class="toggle">
+              <input id="toggle-snow" type="checkbox" checked>
+              <span>Falling snow</span>
+            </label>
+            <label class="toggle">
+              <input id="toggle-rotate" type="checkbox" checked>
+              <span>Auto-rotate</span>
+            </label>
+          </div>
+
+          <div class="summary-grid">
+            <div class="metric">
+              <span class="metric-label">Renderer</span>
+              <strong class="metric-value" id="out-mode">—</strong>
+            </div>
+            <div class="metric">
+              <span class="metric-label">Particles</span>
+              <strong class="metric-value" id="out-particles">—</strong>
+            </div>
+            <div class="metric">
+              <span class="metric-label">Min Spacing</span>
+              <strong class="metric-value" id="out-spacing">—</strong>
+            </div>
+          </div>
+
+          <p class="status" id="status" role="status" aria-live="polite">
+            Click any ornament on the 3D tree or press <strong>+ Add ornament</strong> to inspect its resolved lattice slot.
+          </p>
+        </div>
+      </div>
+
+      <div class="json-block">
+        <div class="json-head">
+          <span id="json-title">Active Ornament Lattice Snapshot (JSON)</span>
+          <button type="button" class="btn btn-sm" id="copy-json">Copy JSON</button>
+        </div>
+        <pre id="json-output"><code>// Initializing WebGL Christmas tree...</code></pre>
+      </div>
+    </section>
+
+    <section class="callout" aria-labelledby="prod-heading">
+      <h2 id="prod-heading">Looking for a ready-to-share online 3D Christmas tree for friends?</h2>
+      <p>
+        This demo exposes the raw zero-dependency WebGL particle renderer and math lattice for developers. If you want a complete holiday wish tree you can share right away—with 14 illustrated ornaments, wax-seal envelope unboxing, 6-character Tree Codes, and 9:16 Story posters—create one free on <a href="https://decoratemytree3d.com/">Decorate My Tree 3D</a>.
+      </p>
+    </section>
+
+    <section class="docs" aria-labelledby="why-heading">
+      <h2 id="why-heading">How the engine stays fast and clutter-free</h2>
+      <ul>
+        <li><strong>Analytical point-sprite shaders:</strong> Foliage needles, double-helix fairy lights, twinkling bulbs, star topper, and glossy 3D ornament baubles are computed purely in GLSL—no external sprite sheets or 600 KB 3D runtime downloads.</li>
+        <li><strong>Equal-area frustum sampling:</strong> Inverting the truncated-cone surface-area CDF distributes more lattice slots toward the wider base and fewer near the narrow apex, eliminating visual bunching at the top of the tree.</li>
+        <li><strong>Farthest-point ordering &amp; FNV-1a conflict resolution:</strong> Even with 3 or 100 ornaments—or concurrent writes colliding on the same slot index—every ornament resolves deterministically to a collision-free coordinate.</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-row">
+      <span>MIT Licensed · Zero dependencies · Native WebGL &amp; Node.js ESM</span>
+      <div class="footer-links">
+        <a href="https://decoratemytree3d.com/">Decorate My Tree 3D</a>
+        <a href="https://github.com/seekflare/webgl-christmas-tree">Source on GitHub</a>
+      </div>
+    </div>
+  </footer>
+
+  <script type="module" src="./demo.js"></script>
+</body>
+</html>
